@@ -3,10 +3,11 @@
     "step": {
       "user": {
         "title": "Duracell Energy Generation",
-        "description": "Use the Duracell cloud, or read the inverter directly over Modbus TCP.",
+        "description": "Use the Duracell cloud, read the inverter over Modbus TCP, or use both.",
         "menu_options": {
           "cloud": "Duracell cloud",
-          "local": "Local Modbus TCP"
+          "local": "Local Modbus TCP",
+          "hybrid": "Cloud and local"
         }
       },
       "cloud": {
@@ -27,6 +28,19 @@
           "proxy_host": "Proxy IP address",
           "proxy_port": "Proxy port",
           "inverter_name": "Friendly name"
+        }
+      },
+      "hybrid": {
+        "title": "Cloud and local",
+        "description": "Live measurements and schedules come from the inverter. Battery health, Wi-Fi strength, and portal charts come from the Duracell cloud.",
+        "data": {
+          "host": "Inverter IP address",
+          "port": "Port",
+          "unit_id": "Unit ID",
+          "proxy_host": "Proxy IP address",
+          "proxy_port": "Proxy port",
+          "member_id": "Member ID",
+          "password": "Password"
         }
       },
       "inverter": {

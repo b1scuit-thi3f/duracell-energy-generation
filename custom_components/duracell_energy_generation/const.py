@@ -13,6 +13,7 @@ CONF_INVERTER_AUTO_ID = "inverter_auto_id"
 CONF_CONNECTION = "connection"
 CONNECTION_CLOUD = "cloud"
 CONNECTION_LOCAL = "local"
+CONNECTION_HYBRID = "hybrid"
 
 CONF_HOST = "host"
 CONF_PORT = "port"

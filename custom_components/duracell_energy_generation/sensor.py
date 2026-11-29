@@ -24,7 +24,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_GOODS_ID, CONF_INVERTER_NAME, CONNECTION_LOCAL, DOMAIN
+from .const import (
+    CONF_GOODS_ID,
+    CONF_INVERTER_NAME,
+    CONNECTION_HYBRID,
+    CONNECTION_LOCAL,
+    DOMAIN,
+)
 from .coordinator import DuracellDataUpdateCoordinator
 from .diagnostics_coordinator import DuracellDiagnosticsCoordinator
 from .realtime_coordinator import DuracellRealtimeCoordinator
@@ -435,7 +441,12 @@ async def async_setup_entry(
     realtime_coordinator: DuracellRealtimeCoordinator = entry_data["realtime"]
     yearly_coordinator: DuracellYearlyCoordinator = entry_data["yearly"]
 
-    entities = [ DuracellSensor(coordinator, entry, description) for description in SENSORS ]
+    entities = [DuracellSensor(coordinator, entry, description) for description in SENSORS]
+    if entry_data.get("connection") == CONNECTION_HYBRID:
+        entities.extend(
+            DuracellSensor(coordinator, entry, description)
+            for description in LOCAL_SENSORS
+        )
 
     entities.extend(
         [
