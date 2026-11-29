@@ -2,11 +2,31 @@
   "config": {
     "step": {
       "user": {
+        "title": "Duracell Energy Generation",
+        "description": "Use the Duracell cloud, or read the inverter directly over Modbus TCP.",
+        "menu_options": {
+          "cloud": "Duracell cloud",
+          "local": "Local Modbus TCP"
+        }
+      },
+      "cloud": {
         "title": "Duracell Energy account",
         "description": "Enter your Duracell Energy login details.",
         "data": {
           "member_id": "Member ID",
           "password": "Password"
+        }
+      },
+      "local": {
+        "title": "Local Modbus TCP",
+        "description": "The dongle allows one TCP connection. Enter the inverter address, or a Modbus proxy if something else also needs the dongle. Port 502 and unit 1 are the usual values.",
+        "data": {
+          "host": "Inverter IP address",
+          "port": "Port",
+          "unit_id": "Unit ID",
+          "proxy_host": "Proxy IP address",
+          "proxy_port": "Proxy port",
+          "inverter_name": "Friendly name"
         }
       },
       "inverter": {
@@ -23,6 +43,9 @@
       "cannot_connect": "Could not connect to the Duracell API.",
       "no_inverters": "No Duracell inverters were found for this account.",
       "invalid_inverter": "The selected inverter could not be found.",
+      "invalid_host": "Enter the inverter IP address.",
+      "invalid_port": "Enter a port from 1 to 65535.",
+      "invalid_unit": "Enter a Modbus unit ID from 0 to 247.",
       "unknown": "Unexpected error."
     },
     "abort": {

@@ -48,6 +48,18 @@ SET_SCHEDULE_SCHEMA = vol.Schema(
 )
 
 
+_CLOUD_ONLY = (
+    "That service uses the Duracell cloud. "
+    "Local Modbus mode reads the inverter directly and does not store portal charts."
+)
+
+
+def _require_cloud(entry_data: dict[str, Any], key: str) -> Any:
+    if entry_data.get(key) is None:
+        raise HomeAssistantError(_CLOUD_ONLY)
+    return entry_data[key]
+
+
 def _now() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
@@ -61,10 +73,7 @@ def _get_single_entry_data(hass: HomeAssistant) -> dict[str, Any]:
         value
         for value in entries.values()
         if isinstance(value, dict)
-        and "api" in value
-        and "store" in value
-        and "history" in value
-        and "monthly" in value
+        and "schedule" in value
     ]
 
     if len(entry_values) != 1:
@@ -107,6 +116,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
 
         try:
             entry_data = _get_single_entry_data(hass)
+            _require_cloud(entry_data, "history")
             await entry_data["history"].async_request_refresh()
 
             data = entry_data["history"].data or {}
@@ -150,6 +160,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
 
         try:
             entry_data = _get_single_entry_data(hass)
+            _require_cloud(entry_data, "monthly")
             await entry_data["monthly"].async_request_refresh()
 
             data = entry_data["monthly"].data or {}
@@ -232,8 +243,8 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             entry_data = _get_single_entry_data(hass)
 
             target_date: date = call.data["date"]
-            api = entry_data["api"]
-            store = entry_data["store"]
+            api = _require_cloud(entry_data, "api")
+            store = _require_cloud(entry_data, "store")
 
             raw = await api.async_get_day_chart(target_date)
             normalized = normalize_day_response(raw, target_date)
@@ -303,13 +314,17 @@ async def async_setup_services(hass: HomeAssistant) -> None:
                 discharge=discharge,
             )
 
-            result = await entry_data["api"].async_set_device_shadow(registers)
+            if entry_data.get("modbus") is not None:
+                await entry_data["modbus"].async_write_registers(registers)
+                await entry_data["schedule"].async_request_refresh()
+            else:
+                result = await entry_data["api"].async_set_device_shadow(registers)
 
-            if not result.get("status"):
-                raise HomeAssistantError("Duracell rejected the schedule update")
+                if not result.get("status"):
+                    raise HomeAssistantError("Duracell rejected the schedule update")
 
-            await entry_data["api"].async_wait_for_device_shadow_update()
-            await entry_data["schedule"].async_request_refresh()
+                await entry_data["api"].async_wait_for_device_shadow_update()
+                await entry_data["schedule"].async_request_refresh()
 
             message = f"Updated Duracell schedule {schedule_index}."
 

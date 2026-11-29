@@ -10,7 +10,21 @@ CONF_GOODS_ID = "goods_id"
 CONF_INVERTER_NAME = "inverter_name"
 CONF_INVERTER_AUTO_ID = "inverter_auto_id"
 
+CONF_CONNECTION = "connection"
+CONNECTION_CLOUD = "cloud"
+CONNECTION_LOCAL = "local"
+
+CONF_HOST = "host"
+CONF_PORT = "port"
+CONF_UNIT_ID = "unit_id"
+CONF_PROXY_HOST = "proxy_host"
+CONF_PROXY_PORT = "proxy_port"
+
 DEFAULT_SCAN_INTERVAL_SECONDS = 60
+LOCAL_SCAN_INTERVAL_SECONDS = 30
+DEFAULT_MODBUS_PORT = 502
+DEFAULT_MODBUS_UNIT = 1
+DEFAULT_MODBUS_TIMEOUT = 5
 
 BASE_API_ROOT = (
     "https://monitoring.duracellenergy.com/dist/server/api/CodeIgniter/index.php"

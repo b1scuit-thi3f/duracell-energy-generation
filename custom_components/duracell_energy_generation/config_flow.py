@@ -11,14 +11,26 @@ from homeassistant.helpers import selector
 
 from .api import DuracellApiClient, DuracellApiError, DuracellAuthError
 from .const import (
+    CONF_CONNECTION,
     CONF_GOODS_ID,
+    CONF_HOST,
     CONF_INVERTER_AUTO_ID,
     CONF_INVERTER_NAME,
     CONF_MEMBER_AUTO_ID,
     CONF_MEMBER_ID,
     CONF_PASSWORD,
+    CONF_PORT,
+    CONF_PROXY_HOST,
+    CONF_PROXY_PORT,
+    CONF_UNIT_ID,
+    CONNECTION_CLOUD,
+    CONNECTION_LOCAL,
+    DEFAULT_MODBUS_PORT,
+    DEFAULT_MODBUS_UNIT,
     DOMAIN,
 )
+from .modbus_client import DuracellModbusClient, DuracellModbusError, endpoint_from_config
+from .modbus_registers import READ_BLOCKS, identity_from_registers
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,6 +47,14 @@ class DuracellConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._groups: list[dict[str, Any]] = []
 
     async def async_step_user(self, user_input=None):
+        """Choose cloud or local Modbus."""
+
+        return self.async_show_menu(
+            step_id="user",
+            menu_options=["cloud", "local"],
+        )
+
+    async def async_step_cloud(self, user_input=None):
         """Handle Duracell account login."""
 
         errors: dict[str, str] = {}
@@ -80,7 +100,94 @@ class DuracellConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
         return self.async_show_form(
-            step_id="user",
+            step_id="cloud",
+            data_schema=schema,
+            errors=errors,
+        )
+
+    async def async_step_local(self, user_input=None):
+        """Connect to the inverter, or to a Modbus TCP proxy, on the LAN."""
+
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            host = str(user_input[CONF_HOST]).strip()
+            port = int(user_input[CONF_PORT])
+            unit_id = int(user_input[CONF_UNIT_ID])
+            proxy_host = str(user_input.get(CONF_PROXY_HOST) or "").strip()
+            proxy_port = user_input.get(CONF_PROXY_PORT)
+
+            if not host:
+                errors[CONF_HOST] = "invalid_host"
+            elif not 1 <= port <= 65535 or (
+                proxy_port is not None and not 1 <= int(proxy_port) <= 65535
+            ):
+                errors["base"] = "invalid_port"
+            elif not 0 <= unit_id <= 247:
+                errors["base"] = "invalid_unit"
+            else:
+                entry_data = {
+                    CONF_CONNECTION: CONNECTION_LOCAL,
+                    CONF_HOST: host,
+                    CONF_PORT: port,
+                    CONF_UNIT_ID: unit_id,
+                    CONF_PROXY_HOST: proxy_host,
+                    CONF_PROXY_PORT: int(proxy_port) if proxy_port else port,
+                }
+                target_host, target_port = endpoint_from_config(entry_data)
+                client = DuracellModbusClient(
+                    host=target_host,
+                    port=target_port,
+                    unit_id=unit_id,
+                )
+                try:
+                    raw = await client.async_read_blocks(READ_BLOCKS)
+                except DuracellModbusError as err:
+                    errors["base"] = "cannot_connect"
+                    _LOGGER.warning(
+                        "Could not read Modbus TCP %s:%s: %s",
+                        target_host,
+                        target_port,
+                        err,
+                    )
+                except Exception:
+                    errors["base"] = "unknown"
+                    _LOGGER.exception("Unexpected Modbus setup error")
+                else:
+                    identity = identity_from_registers(raw)
+                    serial = identity.get("serial") or f"modbus-{host}"
+                    model = identity.get("model")
+                    await self.async_set_unique_id(str(serial))
+                    self._abort_if_unique_id_configured()
+                    title = (
+                        user_input.get(CONF_INVERTER_NAME)
+                        or model
+                        or f"Duracell {host}"
+                    )
+                    return self.async_create_entry(
+                        title=title,
+                        data={
+                            **entry_data,
+                            CONF_GOODS_ID: serial,
+                            CONF_INVERTER_NAME: title,
+                            "model": model,
+                            "protocol_version": identity.get("protocol_version"),
+                        },
+                    )
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_HOST): str,
+                vol.Required(CONF_PORT, default=DEFAULT_MODBUS_PORT): int,
+                vol.Required(CONF_UNIT_ID, default=DEFAULT_MODBUS_UNIT): int,
+                vol.Optional(CONF_PROXY_HOST): str,
+                vol.Optional(CONF_PROXY_PORT): int,
+                vol.Optional(CONF_INVERTER_NAME): str,
+            }
+        )
+
+        return self.async_show_form(
+            step_id="local",
             data_schema=schema,
             errors=errors,
         )
@@ -154,6 +261,7 @@ class DuracellConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_create_entry(
                     title=title,
                     data={
+                        CONF_CONNECTION: CONNECTION_CLOUD,
                         CONF_MEMBER_ID: self._member_id,
                         CONF_PASSWORD: self._password,
                         CONF_MEMBER_AUTO_ID: self._member_auto_id,

@@ -7,12 +7,19 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import DuracellApiClient
 from .const import (
+    CONF_CONNECTION,
     CONF_GOODS_ID,
     CONF_MEMBER_AUTO_ID,
     CONF_MEMBER_ID,
     CONF_PASSWORD,
+    CONF_UNIT_ID,
+    CONNECTION_CLOUD,
+    CONNECTION_LOCAL,
+    DEFAULT_MODBUS_UNIT,
     DOMAIN,
 )
+from .modbus_client import DuracellModbusClient, endpoint_from_config
+from .modbus_coordinator import DuracellModbusHub
 from .coordinator import DuracellDataUpdateCoordinator
 from .diagnostics_coordinator import DuracellDiagnosticsCoordinator
 from .history_coordinator import DuracellHistoryCoordinator
@@ -29,6 +36,46 @@ PLATFORMS: list[Platform] = [Platform.SENSOR]
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Duracell Energy Generation from a config entry."""
+
+    if entry.data.get(CONF_CONNECTION, CONNECTION_CLOUD) == CONNECTION_LOCAL:
+        return await _async_setup_local_entry(hass, entry)
+    return await _async_setup_cloud_entry(hass, entry)
+
+
+async def _async_setup_local_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Set up an inverter that is read over Modbus TCP."""
+
+    host, port = endpoint_from_config(entry.data)
+    client = DuracellModbusClient(
+        host=host,
+        port=port,
+        unit_id=int(entry.data.get(CONF_UNIT_ID, DEFAULT_MODBUS_UNIT)),
+    )
+    hub = DuracellModbusHub(hass, client)
+    await hub.async_config_entry_first_refresh()
+
+    hass.data.setdefault(DOMAIN, {})
+    hass.data[DOMAIN][entry.entry_id] = {
+        "connection": CONNECTION_LOCAL,
+        "modbus": client,
+        "hub": hub,
+        "live": hub.live,
+        "schedule": hub.schedule,
+        "diagnostics": hub.diagnostics,
+        "realtime": hub.realtime,
+        "history": None,
+        "monthly": None,
+        "yearly": None,
+    }
+
+    await async_register_http_views(hass)
+    await async_setup_services(hass)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def _async_setup_cloud_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Set up an inverter that is read from the Duracell cloud."""
 
     session = async_get_clientsession(hass)
 
@@ -60,6 +107,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][entry.entry_id] = {
+        "connection": CONNECTION_CLOUD,
         "api": api,
         "store": store,
         "live": live_coordinator,
@@ -83,6 +131,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
     if unload_ok:
-        hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+        entry_data = hass.data.get(DOMAIN, {}).pop(entry.entry_id, None) or {}
+        hub = entry_data.get("hub")
+        if hub is not None:
+            await hub.async_shutdown()
 
     return unload_ok
