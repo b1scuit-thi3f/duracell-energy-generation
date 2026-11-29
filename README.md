@@ -2,25 +2,36 @@
 
 Home Assistant custom integration for Duracell Energy monitoring systems.
 
-## Features
+When you add the integration, choose one connection:
+
+## Duracell cloud
+
+Sign in with your Duracell Energy account and pick the inverter. Home Assistant then polls the Duracell portal.
 
 - Live inverter, battery, grid, and load sensors
 - Real-time flow and availability data
 - Daily, monthly, and yearly energy statistics
 - Current inverter fault monitoring
-- Schedule register reading and updates, including setting charge and discharge schedules
-- Authenticated local HTTP endpoints for stored chart data
-- Optional local Modbus TCP, for live sensors and schedule writes without the cloud
+- Schedule reading and updates
+- Authenticated HTTP endpoints for stored chart data
 
 ## Local Modbus TCP
 
-Add the integration and choose **Local Modbus TCP**. Enter the inverter or WiFi dongle address. The port is 502 and the unit ID is 1 unless you have changed them. To share the dongle with another Modbus client, run a Modbus TCP proxy and put that proxy in the proxy host and port fields. The integration then connects to the proxy instead of the dongle.
+Connect to the inverter or its WiFi dongle on your LAN. This setup does not use a Duracell account.
+
+- The same live and schedule sensors as the cloud path
+- Extra PV, grid, and battery detail read from the inverter
+- Schedule updates written to the same registers the cloud path uses
+
+Daily and monthly chart sensors, income, year totals, and the stored-chart HTTP endpoints are part of the cloud setup. An existing cloud entry stays on the cloud. Add a separate entry if you also want a local connection.
+
+## Local Modbus TCP setup
+
+Enter the inverter or WiFi dongle address. The port is 502 and the unit ID is 1 unless you have changed them. To share the dongle with another Modbus client, run a Modbus TCP proxy and put that proxy in the proxy host and port fields. The integration then connects to the proxy instead of the dongle.
 
 The dongle accepts one TCP connection. Each poll connects, reads the holding registers, and disconnects. The poll interval is 30 seconds. A second client that keeps its own socket open will make these reads fail until that socket closes.
 
-Local mode fills the same live and schedule sensors as the cloud path, and adds PV, grid, and battery detail from the inverter. Positive grid power is import. Positive battery power is discharge. `set_schedule` writes the same registers the cloud path sends.
-
-Portal history is not on the inverter. Daily and monthly chart sensors, income, year totals, and the stored-chart HTTP endpoints stay cloud-only. The Duracell cloud can also overwrite a schedule that was written over Modbus.
+Positive grid power is import. Positive battery power is discharge. The Duracell cloud can overwrite a schedule that was written over Modbus.
 
 Register scales were checked on a Dura-i class dongle speaking protocol V4.19. Power registers, including grid power `0x1300` and house load `0x130A`, are 0.1 W. A 32-bit value is big-endian, high word first. `0x1000` is not a valid address on this dongle, so the PV block starts at `0x1001`.
 
@@ -32,7 +43,8 @@ Install through HACS by adding
 your Home Assistant `custom_components` directory.
 
 Then restart Home Assistant and add **Duracell Energy Generation** from
-Settings > Devices & services.
+Settings > Devices & services. The first step asks you to choose
+**Duracell cloud** or **Local Modbus TCP**.
 
 ## Schedule control
 
