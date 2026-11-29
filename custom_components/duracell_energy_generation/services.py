@@ -317,6 +317,13 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             if entry_data.get("modbus") is not None:
                 await entry_data["modbus"].async_write_registers(registers)
                 await entry_data["schedule"].async_request_refresh()
+                if entry_data.get("api") is not None:
+                    result = await entry_data["api"].async_set_device_shadow(registers)
+                    if not result.get("status"):
+                        raise HomeAssistantError(
+                            "The inverter was updated. The Duracell portal rejected the schedule update."
+                        )
+                    await entry_data["api"].async_wait_for_device_shadow_update()
             else:
                 result = await entry_data["api"].async_set_device_shadow(registers)
 

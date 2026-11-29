@@ -23,7 +23,15 @@ Connect to the inverter or its WiFi dongle on your LAN. This setup does not use 
 - Extra PV, grid, and battery detail read from the inverter
 - Schedule updates written to the same registers the cloud path uses
 
-Daily and monthly chart sensors, income, year totals, and the stored-chart HTTP endpoints are part of the cloud setup. An existing cloud entry stays on the cloud. Add a separate entry if you also want a local connection.
+Daily and monthly chart sensors, income, year totals, and the stored-chart HTTP endpoints are part of the cloud setup.
+
+## Cloud and local
+
+Choose **Cloud and local** to use both on one entry. Enter the inverter address and the Duracell account, then pick the inverter.
+
+Modbus supplies the live measurements, the extra PV and battery sensors, and the schedule read and write. The cloud supplies battery health, Wi-Fi strength, portal charts, income, and year totals. A schedule update is written to the inverter and then to the portal.
+
+Use one entry for an inverter. A second cloud or local entry for the same dongle will compete for its single Modbus connection.
 
 ## Local Modbus TCP setup
 
@@ -44,7 +52,7 @@ your Home Assistant `custom_components` directory.
 
 Then restart Home Assistant and add **Duracell Energy Generation** from
 Settings > Devices & services. The first step asks you to choose
-**Duracell cloud** or **Local Modbus TCP**.
+**Duracell cloud**, **Local Modbus TCP**, or **Cloud and local**.
 
 ## Schedule control
 
