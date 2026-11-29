@@ -58,6 +58,9 @@ async def _async_setup_local_entry(hass: HomeAssistant, entry: ConfigEntry) -> b
     )
     hub = DuracellModbusHub(hass, client)
     await hub.async_config_entry_first_refresh()
+    # HA only keeps scheduling a coordinator while it has listeners. Sensors
+    # subscribe to the passive slices, so hold one listener for the hub itself.
+    entry.async_on_unload(hub.async_add_listener(lambda: None))
 
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][entry.entry_id] = {
@@ -118,6 +121,9 @@ async def _async_setup_hybrid_entry(hass: HomeAssistant, entry: ConfigEntry) -> 
     hybrid_live = DuracellHybridLiveCoordinator(hass, hub, cloud["cloud_live"])
 
     await hub.async_config_entry_first_refresh()
+    # HA only keeps scheduling a coordinator while it has listeners. Hybrid
+    # sensors subscribe to hybrid_live, so hold one listener for the hub itself.
+    entry.async_on_unload(hub.async_add_listener(lambda: None))
     await cloud["cloud_live"].async_config_entry_first_refresh()
     await cloud["history"].async_config_entry_first_refresh()
     await cloud["monthly"].async_config_entry_first_refresh()
