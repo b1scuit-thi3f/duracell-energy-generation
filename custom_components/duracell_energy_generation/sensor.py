@@ -11,12 +11,20 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import PERCENTAGE, UnitOfElectricCurrent, UnitOfElectricPotential, UnitOfEnergy, UnitOfPower, UnitOfTemperature
+from homeassistant.const import (
+    PERCENTAGE,
+    UnitOfElectricCurrent,
+    UnitOfElectricPotential,
+    UnitOfEnergy,
+    UnitOfFrequency,
+    UnitOfPower,
+    UnitOfTemperature,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_GOODS_ID, CONF_INVERTER_NAME, DOMAIN
+from .const import CONF_GOODS_ID, CONF_INVERTER_NAME, CONNECTION_LOCAL, DOMAIN
 from .coordinator import DuracellDataUpdateCoordinator
 from .diagnostics_coordinator import DuracellDiagnosticsCoordinator
 from .realtime_coordinator import DuracellRealtimeCoordinator
@@ -209,6 +217,202 @@ SENSORS: tuple[DuracellSensorEntityDescription, ...] = (
     ),
 )
 
+LOCAL_SENSORS: tuple[DuracellSensorEntityDescription, ...] = (
+    DuracellSensorEntityDescription(
+        key="pv1_power",
+        name="PV1 Power",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:solar-power",
+        value_fn=lambda data: data.get("pv1_power"),
+    ),
+    DuracellSensorEntityDescription(
+        key="pv1_voltage",
+        name="PV1 Voltage",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:solar-panel",
+        value_fn=lambda data: data.get("pv1_voltage"),
+    ),
+    DuracellSensorEntityDescription(
+        key="pv1_current",
+        name="PV1 Current",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:current-dc",
+        value_fn=lambda data: data.get("pv1_current"),
+    ),
+    DuracellSensorEntityDescription(
+        key="pv2_power",
+        name="PV2 Power",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:solar-power",
+        value_fn=lambda data: data.get("pv2_power"),
+    ),
+    DuracellSensorEntityDescription(
+        key="pv2_voltage",
+        name="PV2 Voltage",
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:solar-panel",
+        value_fn=lambda data: data.get("pv2_voltage"),
+    ),
+    DuracellSensorEntityDescription(
+        key="pv2_current",
+        name="PV2 Current",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:current-dc",
+        value_fn=lambda data: data.get("pv2_current"),
+    ),
+    DuracellSensorEntityDescription(
+        key="inverter_ac_power",
+        name="Inverter AC Power",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:sine-wave",
+        value_fn=lambda data: data.get("inverter_ac_power"),
+    ),
+    DuracellSensorEntityDescription(
+        key="inverter_frequency",
+        name="Inverter Frequency",
+        native_unit_of_measurement=UnitOfFrequency.HERTZ,
+        device_class=SensorDeviceClass.FREQUENCY,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:sine-wave",
+        value_fn=lambda data: data.get("inverter_frequency"),
+    ),
+    DuracellSensorEntityDescription(
+        key="inverter_temperature",
+        name="Inverter Temperature",
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:thermometer",
+        value_fn=lambda data: data.get("inverter_temperature"),
+    ),
+    DuracellSensorEntityDescription(
+        key="inverter_state",
+        name="Inverter State",
+        icon="mdi:information-outline",
+        value_fn=lambda data: data.get("inverter_state"),
+    ),
+    DuracellSensorEntityDescription(
+        key="grid_current",
+        name="Grid Current",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:current-ac",
+        value_fn=lambda data: data.get("grid_current_a"),
+    ),
+    DuracellSensorEntityDescription(
+        key="battery_power",
+        name="Battery Power",
+        native_unit_of_measurement=UnitOfPower.WATT,
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:battery-charging",
+        value_fn=lambda data: data.get("battery_power_w"),
+    ),
+    DuracellSensorEntityDescription(
+        key="grid_import_today",
+        name="Grid Import Today",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        icon="mdi:transmission-tower-export",
+        value_fn=lambda data: data.get("grid_import_today_kwh"),
+    ),
+    DuracellSensorEntityDescription(
+        key="grid_export_today",
+        name="Grid Export Today",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        icon="mdi:transmission-tower-import",
+        value_fn=lambda data: data.get("grid_export_today_kwh"),
+    ),
+    DuracellSensorEntityDescription(
+        key="battery_charge_today",
+        name="Battery Charge Today",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        icon="mdi:battery-arrow-up",
+        value_fn=lambda data: data.get("battery_charge_today_kwh"),
+    ),
+    DuracellSensorEntityDescription(
+        key="battery_discharge_today",
+        name="Battery Discharge Today",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        icon="mdi:battery-arrow-down",
+        value_fn=lambda data: data.get("battery_discharge_today_kwh"),
+    ),
+    DuracellSensorEntityDescription(
+        key="battery_charge_total",
+        name="Battery Charge Total",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        icon="mdi:battery-arrow-up",
+        value_fn=lambda data: data.get("battery_charge_total_kwh"),
+    ),
+    DuracellSensorEntityDescription(
+        key="battery_discharge_total",
+        name="Battery Discharge Total",
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        icon="mdi:battery-arrow-down",
+        value_fn=lambda data: data.get("battery_discharge_total_kwh"),
+    ),
+    DuracellSensorEntityDescription(
+        key="work_mode",
+        name="Work Mode",
+        icon="mdi:tune",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.get("work_mode"),
+    ),
+    DuracellSensorEntityDescription(
+        key="protocol_version",
+        name="Modbus Protocol",
+        icon="mdi:lan",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.get("protocol_version"),
+    ),
+    DuracellSensorEntityDescription(
+        key="charge_current_limit",
+        name="Charge Current Limit",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:current-dc",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.get("charge_current_limit_a"),
+    ),
+    DuracellSensorEntityDescription(
+        key="discharge_current_limit",
+        name="Discharge Current Limit",
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:current-dc",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.get("discharge_current_limit_a"),
+    ),
+)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -218,6 +422,10 @@ async def async_setup_entry(
     """Set up Duracell sensors."""
 
     entry_data = hass.data[DOMAIN][entry.entry_id]
+
+    if entry_data.get("connection") == CONNECTION_LOCAL:
+        await _async_setup_local_sensors(entry, entry_data, hass, async_add_entities)
+        return
 
     coordinator: DuracellDataUpdateCoordinator = entry_data["live"]
     history_coordinator = entry_data["history"]
@@ -288,6 +496,47 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
+def _add_schedule_entities(entities: list, coordinator, entry: ConfigEntry) -> None:
+    entities.append(DuracellScheduleSensor(coordinator, entry))
+    for schedule_index in (1, 2, 3):
+        entities.append(
+            DuracellScheduleSlotSensor(coordinator, entry, schedule_index, "charge")
+        )
+        entities.append(
+            DuracellScheduleSlotSensor(
+                coordinator, entry, schedule_index, "discharge"
+            )
+        )
+
+
+async def _async_setup_local_sensors(entry, entry_data, hass, async_add_entities) -> None:
+    """Sensors that can be filled from Modbus. Portal charts stay cloud-only."""
+
+    live = entry_data["live"]
+    descriptions = [
+        description
+        for description in (*SENSORS, *LOCAL_SENSORS)
+        if description.key not in {"wifi_strength", "battery_soh"}
+    ]
+    entities = [DuracellSensor(live, entry, description) for description in descriptions]
+    _add_schedule_entities(entities, entry_data["schedule"], entry)
+    entities.extend(
+        [
+            DuracellServiceResultSensor(entry, hass),
+            DuracellFaultSensor(entry, entry_data["diagnostics"]),
+            DuracellDeviceSummarySensor(entry, entry_data["diagnostics"]),
+            DuracellRealtimeSensor(
+                entry,
+                entry_data["realtime"],
+                "online",
+                "Online",
+                "mdi:access-point-network",
+            ),
+        ]
+    )
+    async_add_entities(entities)
+
+
 class DuracellSensor(CoordinatorEntity[DuracellDataUpdateCoordinator], SensorEntity):
     """Duracell sensor."""
 
@@ -308,8 +557,10 @@ class DuracellSensor(CoordinatorEntity[DuracellDataUpdateCoordinator], SensorEnt
             identifiers={(DOMAIN, entry.entry_id)},
             name=entry.data.get(CONF_INVERTER_NAME, "Duracell Energy"),
             manufacturer="Duracell",
-            model=coordinator.data.get("modelName") if coordinator.data else None,
+            model=(coordinator.data.get("modelName") if coordinator.data else None)
+            or entry.data.get("model"),
             serial_number=entry.data.get("goods_id"),
+            sw_version=coordinator.data.get("protocol_version") if coordinator.data else None,
         )
 
     @property

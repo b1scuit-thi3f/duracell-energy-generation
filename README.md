@@ -10,6 +10,19 @@ Home Assistant custom integration for Duracell Energy monitoring systems.
 - Current inverter fault monitoring
 - Schedule register reading and updates, including setting charge and discharge schedules
 - Authenticated local HTTP endpoints for stored chart data
+- Optional local Modbus TCP, for live sensors and schedule writes without the cloud
+
+## Local Modbus TCP
+
+Add the integration and choose **Local Modbus TCP**. Enter the inverter or WiFi dongle address. The port is 502 and the unit ID is 1 unless you have changed them. To share the dongle with another Modbus client, run a Modbus TCP proxy and put that proxy in the proxy host and port fields. The integration then connects to the proxy instead of the dongle.
+
+The dongle accepts one TCP connection. Each poll connects, reads the holding registers, and disconnects. The poll interval is 30 seconds. A second client that keeps its own socket open will make these reads fail until that socket closes.
+
+Local mode fills the same live and schedule sensors as the cloud path, and adds PV, grid, and battery detail from the inverter. Positive grid power is import. Positive battery power is discharge. `set_schedule` writes the same registers the cloud path sends.
+
+Portal history is not on the inverter. Daily and monthly chart sensors, income, year totals, and the stored-chart HTTP endpoints stay cloud-only. The Duracell cloud can also overwrite a schedule that was written over Modbus.
+
+Register scales were checked on a Dura-i class dongle speaking protocol V4.19. Power registers, including grid power `0x1300` and house load `0x130A`, are 0.1 W. A 32-bit value is big-endian, high word first. `0x1000` is not a valid address on this dongle, so the PV block starts at `0x1001`.
 
 ## Installation
 
@@ -45,7 +58,7 @@ data:
 
 ## Requirements
 
-The integration installs `pycryptodomex` automatically from its manifest.
+The integration installs `pycryptodomex` and `pymodbus` automatically from its manifest.
 
 The integration requires Home Assistant 2026.9.1 or newer.
 
