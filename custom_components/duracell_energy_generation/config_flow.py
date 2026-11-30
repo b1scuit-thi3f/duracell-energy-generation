@@ -11,6 +11,7 @@ from homeassistant.helpers import selector
 
 from .api import DuracellApiClient, DuracellApiError, DuracellAuthError
 from .const import (
+    CONF_CLOUD_READ_ONLY,
     CONF_CONNECTION,
     CONF_GOODS_ID,
     CONF_HOST,
@@ -29,11 +30,38 @@ from .const import (
     DEFAULT_MODBUS_PORT,
     DEFAULT_MODBUS_UNIT,
     DOMAIN,
+    cloud_read_only_enabled,
 )
 from .modbus_client import DuracellModbusClient, DuracellModbusError, endpoint_from_config
 from .modbus_registers import READ_BLOCKS, identity_from_registers
 
 _LOGGER = logging.getLogger(__name__)
+
+_RECONFIGURE_CONNECTIONS = (CONNECTION_LOCAL, CONNECTION_HYBRID, CONNECTION_CLOUD)
+
+
+async def _async_probe_modbus(data: dict[str, Any]) -> dict[int, int]:
+    """Read the inverter the way the local and hybrid steps do.
+
+    Raises DuracellModbusError when the dongle or proxy does not answer.
+    """
+
+    target_host, target_port = endpoint_from_config(data)
+    client = DuracellModbusClient(
+        host=target_host,
+        port=target_port,
+        unit_id=int(data[CONF_UNIT_ID]),
+    )
+    try:
+        return await client.async_read_blocks(READ_BLOCKS)
+    except DuracellModbusError as err:
+        _LOGGER.warning(
+            "Could not read Modbus TCP %s:%s: %s",
+            target_host,
+            target_port,
+            err,
+        )
+        raise
 
 
 class DuracellConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -138,22 +166,10 @@ class DuracellConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     CONF_PROXY_HOST: proxy_host,
                     CONF_PROXY_PORT: int(proxy_port) if proxy_port else port,
                 }
-                target_host, target_port = endpoint_from_config(entry_data)
-                client = DuracellModbusClient(
-                    host=target_host,
-                    port=target_port,
-                    unit_id=unit_id,
-                )
                 try:
-                    raw = await client.async_read_blocks(READ_BLOCKS)
-                except DuracellModbusError as err:
+                    raw = await _async_probe_modbus(entry_data)
+                except DuracellModbusError:
                     errors["base"] = "cannot_connect"
-                    _LOGGER.warning(
-                        "Could not read Modbus TCP %s:%s: %s",
-                        target_host,
-                        target_port,
-                        err,
-                    )
                 except Exception:
                     errors["base"] = "unknown"
                     _LOGGER.exception("Unexpected Modbus setup error")
@@ -226,22 +242,10 @@ class DuracellConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     CONF_PROXY_HOST: proxy_host,
                     CONF_PROXY_PORT: int(proxy_port) if proxy_port else port,
                 }
-                target_host, target_port = endpoint_from_config(modbus_data)
-                client = DuracellModbusClient(
-                    host=target_host,
-                    port=target_port,
-                    unit_id=unit_id,
-                )
                 try:
-                    raw = await client.async_read_blocks(READ_BLOCKS)
-                except DuracellModbusError as err:
+                    raw = await _async_probe_modbus(modbus_data)
+                except DuracellModbusError:
                     errors["base"] = "cannot_connect"
-                    _LOGGER.warning(
-                        "Could not read Modbus TCP %s:%s: %s",
-                        target_host,
-                        target_port,
-                        err,
-                    )
                 except Exception:
                     errors["base"] = "unknown"
                     _LOGGER.exception("Unexpected Modbus setup error")
@@ -381,6 +385,102 @@ class DuracellConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="inverter",
+            data_schema=schema,
+            errors=errors,
+        )
+
+    async def async_step_reconfigure(self, user_input=None):
+        """Change the address, connection mode, and hybrid cloud read-only flag."""
+
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        current_connection = entry.data.get(CONF_CONNECTION, CONNECTION_CLOUD)
+        if current_connection not in _RECONFIGURE_CONNECTIONS:
+            current_connection = CONNECTION_HYBRID
+
+        suggested = {
+            CONF_HOST: entry.data.get(CONF_HOST, ""),
+            CONF_PORT: entry.data.get(CONF_PORT, DEFAULT_MODBUS_PORT),
+            CONF_UNIT_ID: entry.data.get(CONF_UNIT_ID, DEFAULT_MODBUS_UNIT),
+            CONF_CONNECTION: current_connection,
+            CONF_CLOUD_READ_ONLY: cloud_read_only_enabled(entry.data, entry.options),
+        }
+
+        if user_input is not None:
+            host = str(user_input[CONF_HOST]).strip()
+            port = int(user_input[CONF_PORT])
+            unit_id = int(user_input[CONF_UNIT_ID])
+            connection = user_input[CONF_CONNECTION]
+            cloud_read_only = bool(user_input[CONF_CLOUD_READ_ONLY])
+            suggested = {
+                CONF_HOST: host,
+                CONF_PORT: port,
+                CONF_UNIT_ID: unit_id,
+                CONF_CONNECTION: connection,
+                CONF_CLOUD_READ_ONLY: cloud_read_only,
+            }
+
+            if connection in (CONNECTION_LOCAL, CONNECTION_HYBRID) and not host:
+                errors[CONF_HOST] = "invalid_host"
+            elif not 1 <= port <= 65535:
+                errors["base"] = "invalid_port"
+            elif not 0 <= unit_id <= 247:
+                errors["base"] = "invalid_unit"
+            elif connection not in _RECONFIGURE_CONNECTIONS:
+                errors["base"] = "unknown"
+            else:
+                if connection in (CONNECTION_LOCAL, CONNECTION_HYBRID):
+                    probe = {
+                        CONF_HOST: host,
+                        CONF_PORT: port,
+                        CONF_UNIT_ID: unit_id,
+                        CONF_PROXY_HOST: entry.data.get(CONF_PROXY_HOST, ""),
+                        CONF_PROXY_PORT: entry.data.get(CONF_PROXY_PORT),
+                    }
+                    try:
+                        await _async_probe_modbus(probe)
+                    except DuracellModbusError:
+                        errors["base"] = "cannot_connect"
+                    except Exception:
+                        errors["base"] = "unknown"
+                        _LOGGER.exception("Unexpected Modbus setup error")
+                if not errors:
+                    return self.async_update_reload_and_abort(
+                        entry,
+                        data_updates={
+                            CONF_HOST: host,
+                            CONF_PORT: port,
+                            CONF_UNIT_ID: unit_id,
+                            CONF_CONNECTION: connection,
+                            CONF_CLOUD_READ_ONLY: cloud_read_only,
+                        },
+                    )
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_HOST, default=suggested[CONF_HOST]): str,
+                vol.Required(CONF_PORT, default=suggested[CONF_PORT]): int,
+                vol.Required(CONF_UNIT_ID, default=suggested[CONF_UNIT_ID]): int,
+                vol.Required(
+                    CONF_CONNECTION, default=suggested[CONF_CONNECTION]
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=[
+                            {"value": CONNECTION_LOCAL, "label": "Local Modbus TCP"},
+                            {"value": CONNECTION_HYBRID, "label": "Cloud and local"},
+                            {"value": CONNECTION_CLOUD, "label": "Duracell cloud"},
+                        ],
+                        mode=selector.SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                vol.Required(
+                    CONF_CLOUD_READ_ONLY, default=suggested[CONF_CLOUD_READ_ONLY]
+                ): bool,
+            }
+        )
+
+        return self.async_show_form(
+            step_id="reconfigure",
             data_schema=schema,
             errors=errors,
         )

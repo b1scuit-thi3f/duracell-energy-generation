@@ -35,12 +35,18 @@ class DuracellHybridLiveCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._remove_local = None
         self._remove_cloud = None
 
+    def _merged(self) -> dict[str, Any]:
+        """Combine the latest snapshots. A missing Modbus poll is an empty dict."""
+
+        live = getattr(self.hub, "live", None)
+        local = getattr(live, "data", None)
+        cloud = getattr(self.cloud, "data", None)
+        return merge_hybrid_live(local, cloud)
+
     def merge(self) -> None:
         """Publish the current combination of the two sources."""
 
-        self.async_set_updated_data(
-            merge_hybrid_live(self.hub.live.data, self.cloud.data)
-        )
+        self.async_set_updated_data(self._merged())
 
     def attach(self) -> None:
         """Refresh the merged snapshot whenever either source updates."""
@@ -52,7 +58,7 @@ class DuracellHybridLiveCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_update_data(self) -> dict[str, Any]:
         await self.hub.async_request_refresh()
         await self.cloud.async_request_refresh()
-        return merge_hybrid_live(self.hub.live.data, self.cloud.data)
+        return self._merged()
 
     async def async_shutdown(self) -> None:
         if self._remove_local is not None:

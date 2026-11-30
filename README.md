@@ -29,7 +29,9 @@ Daily and monthly chart sensors, income, year totals, and the stored-chart HTTP 
 
 Choose **Cloud and local** to use both on one entry. Enter the inverter address and the Duracell account, then pick the inverter.
 
-Modbus supplies the live measurements, the extra PV and battery sensors, and the schedule read and write. The cloud supplies battery health, Wi-Fi strength, portal charts, income, and year totals. A schedule update is written to the inverter and then to the portal.
+Modbus supplies the live measurements, the extra PV and battery sensors, and the schedule read and write. The cloud supplies battery health, Wi-Fi strength, portal charts, income, and year totals.
+
+Hybrid cloud is read-only by default, including entries created before this setting existed. A schedule change is written over Modbus and is not sent to the portal. To change the host, port, unit ID, connection, or that read-only setting, open the integration's menu and choose Reconfigure. If Modbus is down, the cloud entities still load and the Modbus sensors stay unavailable until the inverter answers.
 
 Use one entry for an inverter. A second cloud or local entry for the same dongle will compete for its single Modbus connection.
 

@@ -33,8 +33,13 @@ from .const import (
 )
 from .coordinator import DuracellDataUpdateCoordinator
 from .diagnostics_coordinator import DuracellDiagnosticsCoordinator
+from .hybrid import modbus_snapshot_present
 from .realtime_coordinator import DuracellRealtimeCoordinator
 from .yearly_coordinator import DuracellYearlyCoordinator
+
+# Filled from the portal in hybrid mode. Everything else on the live
+# coordinator comes from Modbus and stays unavailable until a poll succeeds.
+_HYBRID_CLOUD_SENSOR_KEYS = frozenset({"battery_soh", "wifi_strength"})
 
 
 def _to_float(value: Any) -> float | None:
@@ -575,9 +580,31 @@ class DuracellSensor(CoordinatorEntity[DuracellDataUpdateCoordinator], SensorEnt
         )
 
     @property
+    def available(self) -> bool:
+        """Keep Modbus sensors unavailable until the hub has a snapshot.
+
+        Hybrid live also carries cloud health and Wi-Fi. Those stay available
+        when the dongle has not answered yet. Local and cloud coordinators have
+        no separate cloud source, so they follow the coordinator result.
+        """
+
+        if not super().available:
+            return False
+        if not hasattr(self.coordinator, "cloud"):
+            return True
+        if self.entity_description.key in _HYBRID_CLOUD_SENSOR_KEYS:
+            return True
+        hub = getattr(self.coordinator, "hub", None)
+        if hub is None or not getattr(hub, "last_update_success", False):
+            return False
+        live = getattr(hub, "live", None)
+        return modbus_snapshot_present(getattr(live, "data", None))
+
+    @property
     def native_value(self):
         """Return native sensor value."""
-        return self.entity_description.value_fn(self.coordinator.data or {})
+        data = self.coordinator.data if isinstance(self.coordinator.data, dict) else {}
+        return self.entity_description.value_fn(data)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
