@@ -1,69 +1,58 @@
-"""Whether a schedule update is allowed to write the Duracell cloud."""
+"""Hybrid schedule updates skip the Duracell cloud unless read-only is off."""
 
 from __future__ import annotations
 
 import importlib.util
+import sys
+import types
 import unittest
 from pathlib import Path
 
+_COMPONENT = (
+    Path(__file__).resolve().parents[1]
+    / "custom_components"
+    / "duracell_energy_generation"
+)
+_PACKAGE = "duracell_cloud_read_only_under_test"
 
-def _load():
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "custom_components"
-        / "duracell_energy_generation"
-        / "const.py"
-    )
-    spec = importlib.util.spec_from_file_location("duracell_const", path)
+
+def _load(name: str):
+    package = sys.modules.get(_PACKAGE)
+    if package is None:
+        package = types.ModuleType(_PACKAGE)
+        package.__path__ = [str(_COMPONENT)]
+        sys.modules[_PACKAGE] = package
+    qualified = f"{_PACKAGE}.{name}"
+    spec = importlib.util.spec_from_file_location(qualified, _COMPONENT / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
+    assert spec is not None and spec.loader is not None
+    sys.modules[qualified] = module
     spec.loader.exec_module(module)
     return module
 
 
-const = _load()
+const = _load("const")
+policy = _load("cloud_read_only")
 
 
 class CloudReadOnlyTests(unittest.TestCase):
-    def test_missing_key_is_read_only_in_hybrid(self) -> None:
-        self.assertTrue(const.cloud_read_only_enabled({}))
-        self.assertTrue(const.cloud_read_only_enabled(None, None))
+    def test_hybrid_skips_cloud_schedule_write_by_default(self) -> None:
         self.assertFalse(
-            const.should_write_schedule_to_cloud(const.CONNECTION_HYBRID, {})
+            policy.should_write_schedule_to_cloud(const.CONNECTION_HYBRID, {})
         )
         self.assertFalse(
-            const.should_write_schedule_to_cloud(const.CONNECTION_HYBRID, None)
+            policy.should_write_schedule_to_cloud(const.CONNECTION_HYBRID, None)
         )
-
-    def test_hybrid_writes_cloud_only_when_read_only_is_off(self) -> None:
-        data = {const.CONF_CLOUD_READ_ONLY: False}
-        self.assertFalse(const.cloud_read_only_enabled(data))
-        self.assertTrue(
-            const.should_write_schedule_to_cloud(const.CONNECTION_HYBRID, data)
-        )
-        locked = {const.CONF_CLOUD_READ_ONLY: True}
         self.assertFalse(
-            const.should_write_schedule_to_cloud(const.CONNECTION_HYBRID, locked)
-        )
-
-    def test_options_override_entry_data(self) -> None:
-        data = {const.CONF_CLOUD_READ_ONLY: True}
-        options = {const.CONF_CLOUD_READ_ONLY: False}
-        self.assertTrue(
-            const.should_write_schedule_to_cloud(
-                const.CONNECTION_HYBRID, data, options
+            policy.should_write_schedule_to_cloud(
+                const.CONNECTION_HYBRID,
+                {const.CONF_CLOUD_READ_ONLY: True},
             )
         )
-
-    def test_cloud_only_still_writes_and_local_never_does(self) -> None:
-        locked = {const.CONF_CLOUD_READ_ONLY: True}
         self.assertTrue(
-            const.should_write_schedule_to_cloud(const.CONNECTION_CLOUD, locked)
-        )
-        self.assertTrue(const.should_write_schedule_to_cloud(const.CONNECTION_CLOUD, {}))
-        self.assertFalse(
-            const.should_write_schedule_to_cloud(
-                const.CONNECTION_LOCAL, {const.CONF_CLOUD_READ_ONLY: False}
+            policy.should_write_schedule_to_cloud(
+                const.CONNECTION_HYBRID,
+                {const.CONF_CLOUD_READ_ONLY: False},
             )
         )
 

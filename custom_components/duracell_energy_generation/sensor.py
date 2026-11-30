@@ -37,8 +37,7 @@ from .hybrid import modbus_snapshot_present
 from .realtime_coordinator import DuracellRealtimeCoordinator
 from .yearly_coordinator import DuracellYearlyCoordinator
 
-# Filled from the portal in hybrid mode. Everything else on the live
-# coordinator comes from Modbus and stays unavailable until a poll succeeds.
+# Filled from the portal in hybrid mode.
 _HYBRID_CLOUD_SENSOR_KEYS = frozenset({"battery_soh", "wifi_strength"})
 
 
@@ -581,12 +580,7 @@ class DuracellSensor(CoordinatorEntity[DuracellDataUpdateCoordinator], SensorEnt
 
     @property
     def available(self) -> bool:
-        """Keep Modbus sensors unavailable until the hub has a snapshot.
-
-        Hybrid live also carries cloud health and Wi-Fi. Those stay available
-        when the dongle has not answered yet. Local and cloud coordinators have
-        no separate cloud source, so they follow the coordinator result.
-        """
+        """Return False for Modbus sensors until the hub has a snapshot."""
 
         if not super().available:
             return False

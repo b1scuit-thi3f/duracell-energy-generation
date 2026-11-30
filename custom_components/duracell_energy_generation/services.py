@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import date, datetime
 from typing import Any
@@ -10,7 +11,8 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 
-from .const import CONNECTION_HYBRID, DOMAIN, should_write_schedule_to_cloud
+from .cloud_read_only import should_write_schedule_to_cloud
+from .const import CONNECTION_HYBRID, DOMAIN, MODBUS_POST_WRITE_DELAY_SECONDS
 from .store import normalize_day_response, normalize_month_response
 from .schedule import build_schedule_registers
 
@@ -316,9 +318,8 @@ async def async_setup_services(hass: HomeAssistant) -> None:
 
             if entry_data.get("modbus") is not None:
                 await entry_data["modbus"].async_write_registers(registers)
+                await asyncio.sleep(MODBUS_POST_WRITE_DELAY_SECONDS)
                 await entry_data["schedule"].async_request_refresh()
-                # The only cloud write in this integration. Hybrid skips it
-                # while cloud_read_only is set (the default when the key is absent).
                 if entry_data.get("api") is not None and should_write_schedule_to_cloud(
                     entry_data.get("connection"),
                     entry_data,

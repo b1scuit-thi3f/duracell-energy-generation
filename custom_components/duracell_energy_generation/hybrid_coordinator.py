@@ -36,7 +36,7 @@ class DuracellHybridLiveCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._remove_cloud = None
 
     def _merged(self) -> dict[str, Any]:
-        """Combine the latest snapshots. A missing Modbus poll is an empty dict."""
+        """Combine the latest Modbus and cloud snapshots."""
 
         live = getattr(self.hub, "live", None)
         local = getattr(live, "data", None)

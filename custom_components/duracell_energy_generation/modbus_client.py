@@ -6,11 +6,14 @@ its reads or writes, and closes before returning.
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import logging
 from typing import Any
 
 from pymodbus.client import AsyncModbusTcpClient
+
+from .const import MODBUS_WRITE_RETRY_SECONDS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -144,6 +147,23 @@ class DuracellModbusClient:
         if not registers:
             raise DuracellModbusError("No registers to write")
 
+        for attempt in (1, 2):
+            try:
+                await self._write_once(registers)
+                return
+            except DuracellModbusError as err:
+                _LOGGER.debug(
+                    "Modbus write attempt %s failed for %s:%s: %s",
+                    attempt,
+                    self.host,
+                    self.port,
+                    err,
+                )
+                if attempt == 2:
+                    raise
+                await asyncio.sleep(MODBUS_WRITE_RETRY_SECONDS)
+
+    async def _write_once(self, registers: dict[str, int]) -> None:
         client = await self._session()
         try:
             for key, value in registers.items():
