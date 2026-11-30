@@ -50,6 +50,17 @@
           "goods_id": "Inverter",
           "inverter_name": "Friendly name"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Duracell Energy",
+        "description": "Update the inverter address, connection, and whether hybrid mode may write the Duracell cloud. Cloud read-only is the default.",
+        "data": {
+          "host": "Inverter IP address",
+          "port": "Port",
+          "unit_id": "Unit ID",
+          "connection": "Connection",
+          "cloud_read_only": "Cloud read-only"
+        }
       }
     },
     "error": {
@@ -63,7 +74,8 @@
       "unknown": "Unexpected error."
     },
     "abort": {
-      "already_configured": "This Duracell inverter is already configured."
+      "already_configured": "This Duracell inverter is already configured.",
+      "reconfigure_successful": "Reconfiguration successful."
     }
   }
 }

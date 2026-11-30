@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 
-from .const import DOMAIN
+from .const import CONNECTION_HYBRID, DOMAIN, should_write_schedule_to_cloud
 from .store import normalize_day_response, normalize_month_response
 from .schedule import build_schedule_registers
 
@@ -317,13 +317,25 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             if entry_data.get("modbus") is not None:
                 await entry_data["modbus"].async_write_registers(registers)
                 await entry_data["schedule"].async_request_refresh()
-                if entry_data.get("api") is not None:
+                # The only cloud write in this integration. Hybrid skips it
+                # while cloud_read_only is set (the default when the key is absent).
+                if entry_data.get("api") is not None and should_write_schedule_to_cloud(
+                    entry_data.get("connection"),
+                    entry_data,
+                ):
                     result = await entry_data["api"].async_set_device_shadow(registers)
                     if not result.get("status"):
                         raise HomeAssistantError(
                             "The inverter was updated. The Duracell portal rejected the schedule update."
                         )
                     await entry_data["api"].async_wait_for_device_shadow_update()
+                elif (
+                    entry_data.get("api") is not None
+                    and entry_data.get("connection") == CONNECTION_HYBRID
+                ):
+                    _LOGGER.info(
+                        "Skipped Duracell cloud schedule write; hybrid cloud is read-only"
+                    )
             else:
                 result = await entry_data["api"].async_set_device_shadow(registers)
 

@@ -43,6 +43,19 @@ class HybridLiveTests(unittest.TestCase):
         self.assertEqual(merged["SOH"], 95)
         self.assertEqual(merged["WifiStrength"], 70)
 
+    def test_missing_modbus_snapshot_keeps_cloud_fields_only(self) -> None:
+        for local in (None, {}, "down"):
+            merged = hybrid.merge_hybrid_live(
+                local,
+                {"SOH": 95, "WifiStrength": 70, "SOC": 10, "TotalDCpower": 1},
+            )
+            self.assertEqual(merged, {"SOH": 95, "WifiStrength": 70})
+            self.assertFalse(hybrid.modbus_snapshot_present(local if isinstance(local, dict) else None))
+
+    def test_empty_cloud_snapshot_does_not_raise(self) -> None:
+        self.assertEqual(hybrid.merge_hybrid_live(None, None), {})
+        self.assertTrue(hybrid.modbus_snapshot_present({"SOC": 0}))
+
 
 if __name__ == "__main__":
     unittest.main()
