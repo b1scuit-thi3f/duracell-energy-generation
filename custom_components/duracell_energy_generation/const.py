@@ -1,8 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Any
-
 DOMAIN = "duracell_energy_generation"
 
 CONF_MEMBER_ID = "member_id"
@@ -32,6 +29,8 @@ LOCAL_SCAN_INTERVAL_SECONDS = 30
 DEFAULT_MODBUS_PORT = 502
 DEFAULT_MODBUS_UNIT = 1
 DEFAULT_MODBUS_TIMEOUT = 5
+MODBUS_WRITE_RETRY_SECONDS = 2
+MODBUS_POST_WRITE_DELAY_SECONDS = 1.5
 
 BASE_API_ROOT = (
     "https://monitoring.duracellenergy.com/dist/server/api/CodeIgniter/index.php"
@@ -42,34 +41,3 @@ IOT_API_PATH = "Aliyuniotapi/iot"
 
 SIGN_ONE = "05469137076236813460585715952089"
 SIGN_TWO = "5161557162012237"
-
-
-def cloud_read_only_enabled(
-    data: Mapping[str, Any] | None = None,
-    options: Mapping[str, Any] | None = None,
-) -> bool:
-    """Return whether hybrid mode must not write the Duracell cloud.
-
-    Options override data when the key is present. A missing key means read-only.
-    """
-
-    for source in (options, data):
-        if source is not None and CONF_CLOUD_READ_ONLY in source:
-            return bool(source[CONF_CLOUD_READ_ONLY])
-    return True
-
-
-def should_write_schedule_to_cloud(
-    connection: str | None,
-    data: Mapping[str, Any] | None = None,
-    options: Mapping[str, Any] | None = None,
-) -> bool:
-    """Return whether a schedule update may call the cloud shadow API.
-
-    Cloud-only entries always write the portal, because it is their only path.
-    Local entries never do. Hybrid writes it only when cloud read-only is off.
-    """
-
-    if connection == CONNECTION_HYBRID:
-        return not cloud_read_only_enabled(data, options)
-    return connection != CONNECTION_LOCAL

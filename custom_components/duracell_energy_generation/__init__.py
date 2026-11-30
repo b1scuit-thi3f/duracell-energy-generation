@@ -6,6 +6,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import DuracellApiClient
+from .cloud_read_only import cloud_read_only_enabled
 from .const import (
     CONF_CLOUD_READ_ONLY,
     CONF_CONNECTION,
@@ -19,7 +20,6 @@ from .const import (
     CONNECTION_LOCAL,
     DEFAULT_MODBUS_UNIT,
     DOMAIN,
-    cloud_read_only_enabled,
 )
 from .modbus_client import DuracellModbusClient, endpoint_from_config
 from .modbus_coordinator import DuracellModbusHub
@@ -122,9 +122,7 @@ async def _async_setup_hybrid_entry(hass: HomeAssistant, entry: ConfigEntry) -> 
     hub = DuracellModbusHub(hass, client)
     hybrid_live = DuracellHybridLiveCoordinator(hass, hub, cloud["cloud_live"])
 
-    # Do not use async_config_entry_first_refresh here. A down dongle would
-    # raise ConfigEntryNotReady and block the cloud entities. async_refresh
-    # records the failure and the 30 s interval keeps retrying.
+    # A failed first poll must not block the cloud entities.
     await hub.async_refresh()
     # HA only keeps scheduling a coordinator while it has listeners. Hybrid
     # sensors subscribe to hybrid_live, so hold one listener for the hub itself.

@@ -10,6 +10,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import selector
 
 from .api import DuracellApiClient, DuracellApiError, DuracellAuthError
+from .cloud_read_only import cloud_read_only_enabled
 from .const import (
     CONF_CLOUD_READ_ONLY,
     CONF_CONNECTION,
@@ -30,7 +31,6 @@ from .const import (
     DEFAULT_MODBUS_PORT,
     DEFAULT_MODBUS_UNIT,
     DOMAIN,
-    cloud_read_only_enabled,
 )
 from .modbus_client import DuracellModbusClient, DuracellModbusError, endpoint_from_config
 from .modbus_registers import READ_BLOCKS, identity_from_registers
@@ -41,10 +41,7 @@ _RECONFIGURE_CONNECTIONS = (CONNECTION_LOCAL, CONNECTION_HYBRID, CONNECTION_CLOU
 
 
 async def _async_probe_modbus(data: dict[str, Any]) -> dict[int, int]:
-    """Read the inverter the way the local and hybrid steps do.
-
-    Raises DuracellModbusError when the dongle or proxy does not answer.
-    """
+    """Read inverter holding registers over Modbus TCP."""
 
     target_host, target_port = endpoint_from_config(data)
     client = DuracellModbusClient(

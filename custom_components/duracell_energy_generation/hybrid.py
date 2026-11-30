@@ -9,17 +9,13 @@ CLOUD_LIVE_FIELDS = ("SOH", "WifiStrength")
 
 
 def modbus_snapshot_present(local: dict[str, Any] | None) -> bool:
-    """Return whether a Modbus live poll has published any measurements."""
+    """Return whether a Modbus poll published any measurements."""
 
     return isinstance(local, dict) and bool(local)
 
 
 def merge_hybrid_live(local: dict[str, Any] | None, cloud: dict[str, Any] | None) -> dict[str, Any]:
-    """Prefer Modbus measurements and fill health and Wi-Fi from the cloud.
-
-    A missing or empty Modbus snapshot contributes nothing. Cloud health and
-    Wi-Fi are still copied, and no other cloud measurement is filled in.
-    """
+    """Prefer Modbus measurements and fill health and Wi-Fi from the cloud."""
 
     merged = dict(local) if isinstance(local, dict) else {}
     cloud_data = cloud if isinstance(cloud, dict) else {}
